@@ -5,12 +5,21 @@ import { generateVideo } from './services/geminiService';
 import { Stats } from './components/Stats';
 import { JobForm } from './components/JobForm';
 import { JobTable } from './components/JobTable';
-import { Settings, DownloadCloud, AlertTriangle, Key } from 'lucide-react';
+import { Settings, DownloadCloud, AlertTriangle, Key, ChevronDown, ChevronUp } from 'lucide-react';
 
 const MAX_CONCURRENCY = 10;
 
 function App() {
-  const [apiKey, setApiKey] = useState<string>('');
+  // Initialize from sessionStorage directly to avoid flash
+  const [apiKey, setApiKey] = useState<string>(() => {
+    const hardcodedKey = 'AIzaSyB1B-qk2kYLFKlShHgohl1AU7qbE3T60u4';
+    if (hardcodedKey) return hardcodedKey;
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('GEMINI_API_KEY') || '';
+    }
+    return '';
+  });
+
   const [isAiStudio, setIsAiStudio] = useState(false);
   const [isKeyReady, setIsKeyReady] = useState(false);
   const [showApiInput, setShowApiInput] = useState(false);
@@ -21,7 +30,7 @@ function App() {
   
   useEffect(() => {
     checkEnvironmentAndKey();
-  }, []);
+  }, [apiKey]);
 
   const checkEnvironmentAndKey = async () => {
     const win = window as any;
@@ -36,18 +45,14 @@ function App() {
             console.error("AI Studio Key Check Failed", e);
         }
     } else {
-        // Fallback for standard web environment
         setIsAiStudio(false);
-        const storedKey = sessionStorage.getItem('GEMINI_API_KEY');
-        if (storedKey) {
-            setApiKey(storedKey);
-            setIsKeyReady(true);
-        } else if (process.env.API_KEY) {
-            // Environment variable fallback
+        // If we have an API key in state (from session) or env var, we are ready
+        if (apiKey || process.env.API_KEY) {
             setIsKeyReady(true);
         } else {
-            // No key found, show input
+            // If no key, ensure input is shown
             setShowApiInput(true);
+            setIsKeyReady(false);
         }
     }
   };
@@ -75,6 +80,13 @@ function App() {
         setIsKeyReady(true);
         setShowApiInput(false);
     }
+  };
+
+  const clearApiKey = () => {
+    setApiKey('');
+    sessionStorage.removeItem('GEMINI_API_KEY');
+    setIsKeyReady(false);
+    setShowApiInput(true);
   };
 
   const addJobs = (config: JobConfig, quantity: number) => {
@@ -108,7 +120,6 @@ function App() {
     updateJobStatus(job.id, JobStatus.PROCESSING);
     
     // Determine key to use: Manual State Key -> Env Var
-    // Note: If isAiStudio is true, we pass undefined so service uses process.env.API_KEY injected by platform
     const keyToUse = isAiStudio ? undefined : (apiKey || process.env.API_KEY);
 
     try {
@@ -199,6 +210,7 @@ function App() {
                  >
                     <Key size={16} />
                     {apiKey ? 'API Configured' : 'Set API Key'}
+                    {showApiInput ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                  </button>
              )}
              <button className="p-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors">
@@ -211,24 +223,33 @@ function App() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 py-8">
         
-        {/* Manual API Key Input (Conditional) */}
-        {showApiInput && !isAiStudio && (
+        {/* Manual API Key Input - Shown if requested OR if no key is present */}
+        {!isAiStudio && (showApiInput || !apiKey) && (
           <div className="mb-8 bg-slate-900 border border-slate-700 p-6 rounded-lg shadow-2xl animate-in fade-in slide-in-from-top-4">
-             <h3 className="text-lg font-semibold text-white mb-2 flex items-center gap-2">
-               <Key className="text-amber-400" /> API Configuration
-             </h3>
-             <p className="text-slate-400 text-sm mb-4">
-               Enter your Google Gemini API Key to enable video generation. 
-               This key is stored locally in your browser session.
-             </p>
+             <div className="flex justify-between items-start mb-4">
+               <div>
+                  <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                    <Key className="text-amber-400" /> API Configuration
+                  </h3>
+                  <p className="text-slate-400 text-sm mt-1">
+                    Enter your Google Gemini API Key. Stored in sessionStorage.
+                  </p>
+               </div>
+               {apiKey && (
+                 <button onClick={clearApiKey} className="text-xs text-rose-400 hover:text-rose-300 underline">
+                   Clear Key
+                 </button>
+               )}
+             </div>
+             
              <form onSubmit={handleManualKeySubmit} className="flex gap-4">
                <input 
                  name="apiKey"
                  type="password" 
                  defaultValue={apiKey}
                  placeholder="AIzaSy..."
-                 className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-white outline-none focus:ring-2 focus:ring-amber-500"
-                 autoFocus
+                 className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-2 text-white outline-none focus:ring-2 focus:ring-amber-500 font-mono"
+                 autoFocus={!apiKey}
                />
                <button type="submit" className="bg-amber-600 hover:bg-amber-500 text-white px-6 py-2 rounded-lg font-bold transition-colors">
                  Save Key
@@ -267,7 +288,7 @@ function App() {
         
       </main>
       
-      {/* Footer warning if key missing and strictly in AI Studio Mode */}
+      {/* Footer warning for AI Studio Mode */}
       {!isKeyReady && isAiStudio && (
         <div className="fixed bottom-0 left-0 right-0 bg-rose-900/90 text-white p-4 text-center backdrop-blur-sm border-t border-rose-700 z-50 flex flex-col items-center justify-center gap-2">
            <div className="flex items-center justify-center gap-2 font-bold">
@@ -281,22 +302,6 @@ function App() {
              Select API Key
            </button>
         </div>
-      )}
-
-      {/* Footer warning for Manual Mode */}
-      {!isKeyReady && !isAiStudio && !showApiInput && (
-         <div className="fixed bottom-0 left-0 right-0 bg-amber-900/90 text-white p-4 text-center backdrop-blur-sm border-t border-amber-700 z-50 flex flex-col items-center justify-center gap-2">
-            <div className="flex items-center justify-center gap-2 font-bold">
-               <AlertTriangle /> Setup Required
-            </div>
-            <p className="text-sm opacity-90">Please configure your API Key to start.</p>
-            <button 
-              onClick={() => setShowApiInput(true)}
-              className="mt-2 bg-white text-amber-900 px-4 py-2 rounded font-bold hover:bg-slate-100 transition-colors"
-            >
-              Enter API Key
-            </button>
-         </div>
       )}
     </div>
   );
