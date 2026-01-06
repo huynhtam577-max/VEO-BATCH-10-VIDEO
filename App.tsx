@@ -11,14 +11,7 @@ const MAX_CONCURRENCY = 10;
 
 function App() {
   // Initialize from sessionStorage directly to avoid flash
-  const [apiKey, setApiKey] = useState<string>(() => {
-    const hardcodedKey = 'AIzaSyB1B-qk2kYLFKlShHgohl1AU7qbE3T60u4';
-    if (hardcodedKey) return hardcodedKey;
-    if (typeof window !== 'undefined') {
-      return sessionStorage.getItem('GEMINI_API_KEY') || '';
-    }
-    return '';
-  });
+  const [apiKey, setApiKey] = useState<string>('AIzaSyB1B-qk2kYLFK15nHgoh1lAU7qbE3TG0u4');
 
   const [isAiStudio, setIsAiStudio] = useState(false);
   const [isKeyReady, setIsKeyReady] = useState(false);
