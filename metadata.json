@@ -1,0 +1,5 @@
+{
+  "name": "Veo Batch Video Generator",
+  "description": "A high-performance batch video generation tool powered by Google Gemini Veo models with concurrent processing and queue management.",
+  "requestFramePermissions": []
+}
